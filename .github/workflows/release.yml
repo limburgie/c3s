@@ -78,7 +78,7 @@ jobs:
 
       - name: Build and push image
         run: |
-          docker build -t $REGISTRY/$IMAGE_NAME:$VERSION .
+          docker build --provenance=false -t $REGISTRY/$IMAGE_NAME:$VERSION .
           docker push $REGISTRY/$IMAGE_NAME:$VERSION
 
       # Publish the commit + tag only after the image is in the registry, so a failed build

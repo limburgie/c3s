@@ -40,7 +40,16 @@ public class PageRenderer {
 		return doc.html();
 	}
 
-	private String doRender(Page page, String[] params) {
+	/**
+	 * Renders a site template that is not a page, such as a root file like {@code llms.txt}, and returns its output as
+	 * is: it gets the same globals as a page ({@code request.page} is {@code null} and there are no params or inserts),
+	 * but no HTML post-processing and no edit script, so it may produce any content type.
+	 */
+	public String renderStandaloneTemplate(String templateName, String templateContents) {
+		return templateParser.parse(templateName, templateContents, createContext(null, new String[0]), siteAssetStore);
+	}
+
+	private Map<String, Object> createContext(Page page, String[] params) {
 		Map<String, Object> context = new HashMap<>();
 
 		context.put(API_TEMPLATE_VAR, contentRepository == null ? null : contentRepository.getApi());
@@ -49,6 +58,12 @@ public class PageRenderer {
 		context.put(URI_TEMPLATE_VAR, new UriHelper());
 		context.put(I18N_TEMPLATE_VAR, new I18n(siteAssetStore.getResourceBundle()));
 		context.put(SHOPPING_CART_VAR, ShoppingCartThreadLocal.getShoppingCart());
+
+		return context;
+	}
+
+	private String doRender(Page page, String[] params) {
+		Map<String, Object> context = createContext(page, params);
 
 		if (page.isTemplated()) {
 			addParsedInsertsToContext(page.getName(), page.getInserts(), context);
