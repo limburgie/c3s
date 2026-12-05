@@ -3,6 +3,7 @@ package be.webfactor.c3s.controller;
 import be.webfactor.c3s.controller.helper.site.SiteAssetStoreResolver;
 import be.webfactor.c3s.controller.sitemap.Sitemap;
 import be.webfactor.c3s.controller.sitemap.SitemapBuilder;
+import be.webfactor.c3s.renderer.PageRendererFactory;
 import be.webfactor.c3s.renderer.cache.CaffeinePageCache;
 import be.webfactor.c3s.siteassetstore.SiteAssetStore;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -42,7 +43,7 @@ class SeoControllerSitemapCacheTest {
 		ReflectionTestUtils.setField(pageCache, "maxEntries", 1000L);
 		ReflectionTestUtils.invokeMethod(pageCache, "init");
 
-		controller = new SeoController(resolver, sitemapBuilder, pageCache);
+		controller = new SeoController(resolver, sitemapBuilder, pageCache, mock(PageRendererFactory.class));
 	}
 
 	@Test
