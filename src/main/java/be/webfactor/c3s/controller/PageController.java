@@ -143,10 +143,10 @@ public class PageController {
 
 			// Rendering errors propagate out of the cache without being cached, so only successful (200) renders are cached.
 			return pageCache.getOrRender(cacheKey, page.getCacheTtl(), renderer);
-		} catch (PageNotFoundException e) {
-			return errorPage(siteAssetStore, e, response, HttpServletResponse.SC_NOT_FOUND);
 		} catch (Throwable e) {
-			return errorPage(siteAssetStore, e, response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+			// A template calling request.notFound() throws PageNotFoundException, wrapped by the template engine.
+			boolean notFound = ExceptionUtils.indexOfType(e, PageNotFoundException.class) >= 0;
+			return errorPage(siteAssetStore, e, response, notFound ? HttpServletResponse.SC_NOT_FOUND : HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 		}
 	}
 
