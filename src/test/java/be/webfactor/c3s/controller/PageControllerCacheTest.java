@@ -4,12 +4,14 @@ import be.webfactor.c3s.contentrepository.ContentRepositoryFactory;
 import be.webfactor.c3s.controller.helper.site.SiteAssetStoreResolver;
 import be.webfactor.c3s.renderer.PageRenderer;
 import be.webfactor.c3s.renderer.PageRendererFactory;
+import be.webfactor.c3s.renderer.RequestContext;
 import be.webfactor.c3s.renderer.cache.CaffeinePageCache;
 import be.webfactor.c3s.shopping.ShoppingCart;
 import be.webfactor.c3s.shopping.ShoppingCartService;
 import be.webfactor.c3s.shopping.ShoppingCartThreadLocal;
 import be.webfactor.c3s.siteassetstore.SiteAssetStore;
 import be.webfactor.c3s.siteassetstore.domain.Page;
+import be.webfactor.c3s.templateparser.freemarker.FreemarkerTemplateParser;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +24,7 @@ import org.springframework.web.servlet.HandlerMapping;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,7 +33,8 @@ import static org.mockito.Mockito.*;
 
 /**
  * Verifies that page renders are served from the page cache, keyed on the path params, except for visitors with a
- * non-empty shopping cart, and that failed renders are not cached.
+ * non-empty shopping cart, that failed renders are not cached, and that a template calling {@code request.notFound()}
+ * gets the error page with status 404.
  */
 class PageControllerCacheTest {
 
@@ -111,6 +115,20 @@ class PageControllerCacheTest {
 		assertEquals("error", failed.body);
 		assertEquals(200, succeeded.status);
 		assertEquals("news", succeeded.body);
+	}
+
+	@Test
+	void answersNotFoundWhenTemplateCallsNotFound() {
+		when(renderer.render(eq(news), any())).thenAnswer(invocation -> new FreemarkerTemplateParser().parse("news",
+				"<#if !article??>${request.notFound()}</#if>", Map.of("request", new RequestContext(news, new String[] { "missing" }, Locale.ENGLISH)), store));
+
+		Result first = get("/news/missing");
+		Result second = get("/news/missing");
+
+		assertEquals(404, first.status);
+		assertEquals("error", first.body);
+		assertEquals(404, second.status);
+		verify(renderer, times(2)).render(eq(news), any());
 	}
 
 	private void setCart(boolean empty) {
