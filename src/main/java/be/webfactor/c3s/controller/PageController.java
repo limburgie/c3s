@@ -105,8 +105,10 @@ public class PageController {
 		}
 
 		if (!localeContext.uriLocalePrefixed() && siteAssetStore.getLocales().size() > 1) {
+			// Keep the whole path and the query string: /blog/my-article?utm_source=x goes to /en/blog/my-article?utm_source=x
 			String language = getBestMatchingLanguage(request, siteAssetStore.getLocales());
-			response.setHeader("Location", "/" + language + "/" + requestUri.getRedirectUrl());
+			String queryString = request.getQueryString();
+			response.setHeader("Location", "/" + language + "/" + requestUri.getPathWithoutLocalePrefix() + (queryString == null ? "" : "?" + queryString));
 			response.setStatus(HttpServletResponse.SC_MOVED_TEMPORARILY);
 			return null;
 		}

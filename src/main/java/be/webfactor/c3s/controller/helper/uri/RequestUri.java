@@ -61,19 +61,11 @@ public class RequestUri {
     }
 
     public String getFriendlyUrl() {
-        return getFriendlyUrl(indexPage.getFriendlyUrl());
-    }
-
-    public String getRedirectUrl() {
-        return getFriendlyUrl("");
+        return getUriParts(hasLocalePrefix ? 1 : 0).findFirst().filter(s -> !s.isEmpty()).orElse(indexPage.getFriendlyUrl());
     }
 
     public String getPathWithoutLocalePrefix() {
         return getUriParts(hasLocalePrefix ? 1 : 0).collect(Collectors.joining("/"));
-    }
-
-    private String getFriendlyUrl(String fallback) {
-        return getUriParts(hasLocalePrefix ? 1 : 0).findFirst().filter(s -> !s.isEmpty()).orElse(fallback);
     }
 
     private Stream<String> getUriParts(int skip) {
