@@ -65,6 +65,9 @@ Special routes handled before the catch-all:
   English when the site has it, otherwise its first locale; links get a language prefix on multilingual sites. A
   template error answers 500 with an empty body.
 - `PageController`: `/c3s/{contentItemId}` (redirect to CMS edit URL).
+- `PageController` catch-all on a multilingual site: a URL without language prefix gets a 302 to the visitor's best
+  matching language (`Accept-Language`, else the first locale), keeping the whole path and the query string
+  (`/blog/my-article?gclid=1` → `/en/blog/my-article?gclid=1`). Sitemaps use these unprefixed URLs as `x-default`.
 - `CachePurgeController`: `POST /cache/assets/purge` and `POST /cache/pages/purge` (webhooks, see Caching).
 
 Every controller resolves the requested site's asset store through `SiteAssetStoreResolver` (by virtual host).
