@@ -36,6 +36,7 @@ import org.springframework.web.servlet.HandlerMapping;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -52,6 +53,7 @@ public class PageController {
 	private static final String C3S_PREFIX = "/c3s/";
 	private static final String EDIT_URL_JS_FILENAME = "c3s-edit-url.js";
 	public static final String EDIT_URL_JS_PATH = C3S_PREFIX + EDIT_URL_JS_FILENAME;
+	private static final String TEXT_HTML_UTF8 = new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8).toString();
 
 	private final SiteAssetStoreResolver siteAssetStoreResolver;
 	private final PageRendererFactory pageRendererFactory;
@@ -93,6 +95,7 @@ public class PageController {
 
 	@GetMapping("/**")
 	public String friendlyUrl(HttpServletRequest request, HttpServletResponse response, @CookieValue(value = ShoppingCart.COOKIE_NAME, required = false) String shoppingCartEncoded) {
+		response.setContentType(TEXT_HTML_UTF8);
 		shoppingCartService.initializeShoppingCart(shoppingCartEncoded);
 
 		SiteAssetStore siteAssetStore = siteAssetStoreResolver.forRequest(request);

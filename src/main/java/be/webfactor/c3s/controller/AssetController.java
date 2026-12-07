@@ -6,6 +6,7 @@ import be.webfactor.c3s.controller.helper.site.SiteAssetStoreResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +32,7 @@ public class AssetController {
 
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS))
+				.header(HttpHeaders.CONTENT_DISPOSITION, "inline")
 				.contentType(asset.contentType())
 				.body(asset.data());
 	}
