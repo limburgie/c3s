@@ -2,6 +2,7 @@ package be.webfactor.c3s.controller;
 
 import be.webfactor.c3s.contentrepository.ContentRepositoryFactory;
 import be.webfactor.c3s.controller.helper.site.SiteAssetStoreResolver;
+import be.webfactor.c3s.controller.helper.uri.RequestUriThreadLocal;
 import be.webfactor.c3s.renderer.PageRenderer;
 import be.webfactor.c3s.renderer.PageRendererFactory;
 import be.webfactor.c3s.renderer.RequestContext;
@@ -34,7 +35,8 @@ import static org.mockito.Mockito.*;
 /**
  * Verifies that page renders are served from the page cache, keyed on the path params, except for visitors with a
  * non-empty shopping cart, that failed renders are not cached, and that a template calling {@code request.notFound()}
- * gets the error page with status 404.
+ * gets the error page with status 404. Templates get the request's base URL as {@code request.baseUrl}, so the cache is
+ * also keyed on it: several hosts can serve one site.
  */
 class PageControllerCacheTest {
 
@@ -76,6 +78,7 @@ class PageControllerCacheTest {
 	@AfterEach
 	void tearDown() {
 		ShoppingCartThreadLocal.setShoppingCart(null);
+		RequestUriThreadLocal.setBaseUrl(null);
 	}
 
 	@Test
@@ -120,7 +123,7 @@ class PageControllerCacheTest {
 	@Test
 	void answersNotFoundWhenTemplateCallsNotFound() {
 		when(renderer.render(eq(news), any())).thenAnswer(invocation -> new FreemarkerTemplateParser().parse("news",
-				"<#if !article??>${request.notFound()}</#if>", Map.of("request", new RequestContext(news, new String[] { "missing" }, Locale.ENGLISH)), store));
+				"<#if !article??>${request.notFound()}</#if>", Map.of("request", new RequestContext(news, new String[] { "missing" }, Locale.ENGLISH, null)), store));
 
 		Result first = get("/news/missing");
 		Result second = get("/news/missing");
@@ -131,6 +134,32 @@ class PageControllerCacheTest {
 		verify(renderer, times(2)).render(eq(news), any());
 	}
 
+	@Test
+	void exposesRequestBaseUrlToTemplates() {
+		when(renderer.render(eq(news), any())).thenAnswer(invocation -> new FreemarkerTemplateParser().parse("news", "${request.baseUrl}",
+				Map.of("request", new RequestContext(news, new String[0], Locale.ENGLISH, RequestUriThreadLocal.getBaseUrl())), store));
+
+		assertEquals("https://www.example.com", get("https", "www.example.com", 443, "/news/article-1").body);
+		assertEquals("http://test.example.com:8080", get("http", "test.example.com", 8080, "/news/article-1").body);
+	}
+
+	@Test
+	void cachesPerHost() {
+		get("https", "www.example.com", 443, "/news/article-1");
+		get("https", "www.example.org", 443, "/news/article-1");
+		get("https", "www.example.com", 443, "/news/article-1");
+
+		verify(renderer, times(2)).render(eq(news), any());
+	}
+
+	@Test
+	void setsBaseUrlBeforeRenderingErrorPage() {
+		RequestUriThreadLocal.setBaseUrl("https://stale.example.com");
+		when(renderer.render(eq(errorPage), any())).thenAnswer(invocation -> RequestUriThreadLocal.getBaseUrl());
+
+		assertEquals("https://www.example.com", get("https", "www.example.com", 443, "/fr").body);
+	}
+
 	private void setCart(boolean empty) {
 		ShoppingCart cart = mock(ShoppingCart.class);
 		when(cart.isEmpty()).thenReturn(empty);
@@ -138,7 +167,14 @@ class PageControllerCacheTest {
 	}
 
 	private Result get(String path) {
+		return get("http", "localhost", 80, path);
+	}
+
+	private Result get(String scheme, String host, int port, String path) {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+		request.setScheme(scheme);
+		request.setServerName(host);
+		request.setServerPort(port);
 		request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, path);
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		String body = controller.friendlyUrl(request, response, null);

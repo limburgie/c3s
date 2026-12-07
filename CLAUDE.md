@@ -85,7 +85,8 @@ Two in-memory Caffeine caches, local to the pod (C3S runs as a single replica, s
 - `AssetCache`: raw site assets (`c3s.json`, templates, static files, compiled SASS), keyed by repository id + path. 
   Properties `c3s.assets.cache.{enabled,max-entries,webhook.secret}`.
 - `PageCache`: final rendered HTML of `PageController` page renders, keyed by `PageCacheKey` (repository id, locale 
-  context, path without locale prefix; the query string is ignored). Only successful renders are cached, and requests 
+  context, request base URL + path without locale prefix; the query string is ignored). The base URL is part of the
+  key because templates can print it (`request.baseUrl`) and several hosts can serve one site. Only successful renders are cached, and requests 
   with a non-empty shopping cart bypass the cache. Entries live until purged, unless the page sets `cacheTtl` (seconds) 
   in `c3s.json`; `0` disables caching for that page. Properties `c3s.pages.cache.{enabled,max-entries,webhook.secret}`.
   `/sitemap.xml` is cached here too, keyed by its absolute URL (several hosts can serve one site), with a 1-day TTL 
@@ -100,7 +101,8 @@ page purge on content edits. Both caches are disabled in the developer profile s
 ### Request-scoped state via ThreadLocals
 
 Per-request state is propagated through `ThreadLocal`s rather than method parameters: `LocationThreadLocal` (locale + timezone), 
-`RequestUriThreadLocal` (current URI without locale prefix), `ShoppingCartThreadLocal`. Code reading these assumes the controller 
+`RequestUriThreadLocal` (current URI without locale prefix, and the request's base URL, exposed to templates as
+`request.baseUrl`), `ShoppingCartThreadLocal`. Code reading these assumes the controller 
 handling the request (`PageController`, `FormController`) has set them earlier in the request — preserve that ordering when adding new entry points.
 
 ### Content API abstraction

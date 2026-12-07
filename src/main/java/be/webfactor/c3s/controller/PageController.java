@@ -100,6 +100,10 @@ public class PageController {
 
 		SiteAssetStore siteAssetStore = siteAssetStoreResolver.forRequest(request);
 		RequestUri requestUri = new RequestUri(request, siteAssetStore);
+		// Set before anything renders, the error page included: Tomcat reuses threads, so it would otherwise hold the host of
+		// an earlier request
+		String baseUrl = RequestUri.baseUrlOf(request);
+		RequestUriThreadLocal.setBaseUrl(baseUrl);
 
 		LocaleContext localeContext = requestUri.getLocaleContext();
 
@@ -123,7 +127,7 @@ public class PageController {
 
 		RequestUriThreadLocal.setCurrentUri(requestUri.getPathWithoutLocalePrefix());
 		LocationThreadLocal.setLocaleContext(localeContext);
-		PageCacheKey cacheKey = new PageCacheKey(siteAssetStore.getBaseUrl(), localeContext, requestUri.getPathWithoutLocalePrefix());
+		PageCacheKey cacheKey = new PageCacheKey(siteAssetStore.getBaseUrl(), localeContext, baseUrl + "/" + requestUri.getPathWithoutLocalePrefix());
 		return friendlyUrl(requestUri.getFriendlyUrl(), requestUri.getParams(), cacheKey, siteAssetStore, response);
 	}
 

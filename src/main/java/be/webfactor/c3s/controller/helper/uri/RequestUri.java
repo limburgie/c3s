@@ -56,6 +56,19 @@ public class RequestUri {
         }
     }
 
+    /**
+     * Returns the scheme, host and port the visitor used, such as {@code https://www.example.com}, without a trailing
+     * slash; the port only when it is not the scheme's default. Behind a proxy this relies on the forwarded headers
+     * being applied to the request (Spring Boot does so on Kubernetes).
+     */
+    public static String baseUrlOf(HttpServletRequest request) {
+        String scheme = request.getScheme();
+        int port = request.getServerPort();
+        boolean defaultPort = port <= 0 || ("http".equals(scheme) && port == 80) || ("https".equals(scheme) && port == 443);
+
+        return scheme + "://" + request.getServerName() + (defaultPort ? "" : ":" + port);
+    }
+
     public String[] getParams() {
         return getUriParts(hasLocalePrefix ? 2 : 1).toArray(String[]::new);
     }
