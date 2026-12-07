@@ -6,6 +6,16 @@ import be.webfactor.c3s.siteassetstore.domain.Page;
 
 public class UriHelper {
 
+    private final String indexFriendlyUrl;
+
+    /**
+     * @param indexFriendlyUrl the friendly url of the site's index page, or {@code null} if it has none: links to it get
+     *                         the index url ({@code /en/}), the one url the index page is served at
+     */
+    public UriHelper(String indexFriendlyUrl) {
+        this.indexFriendlyUrl = indexFriendlyUrl;
+    }
+
     public String ofIndex() {
         return ofIndex(LocationThreadLocal.getLocaleContext().locale().getLanguage());
     }
@@ -13,8 +23,8 @@ public class UriHelper {
     public String ofIndex(String language) {
         StringBuilder sb = new StringBuilder("/");
 
-        if (be.webfactor.c3s.siteassetstore.domain.LocationThreadLocal.getLocaleContext().uriLocalePrefixed()) {
-            sb.append(language);
+        if (LocationThreadLocal.getLocaleContext().uriLocalePrefixed()) {
+            sb.append(language).append("/");
         }
 
         return sb.toString();
@@ -41,6 +51,10 @@ public class UriHelper {
     }
 
     private String of(String friendlyUrl, String language) {
+        if (indexFriendlyUrl != null && indexFriendlyUrl.equals(friendlyUrl)) {
+            return ofIndex(language);
+        }
+
         StringBuilder sb = new StringBuilder("/");
 
         if (LocationThreadLocal.getLocaleContext().uriLocalePrefixed()) {

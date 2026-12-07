@@ -62,6 +62,11 @@ public interface SiteAssetStore {
 	Page getIndexPage();
 
 	/**
+	 * Retrieves the friendly url of the index page without loading its contents, or {@code null} if the site has no pages.
+	 */
+	String getIndexPageFriendlyUrl();
+
+	/**
 	 * Retrieves the error page of this site asset store, including its contents.
 	 * The error page is displayed if an error occurs while providing this page.
 	 */

@@ -68,6 +68,10 @@ Special routes handled before the catch-all:
 - `PageController` catch-all on a multilingual site: a URL without language prefix gets a 302 to the visitor's best
   matching language (`Accept-Language`, else the first locale), keeping the whole path and the query string
   (`/blog/my-article?gclid=1` → `/en/blog/my-article?gclid=1`). Sitemaps use these unprefixed URLs as `x-default`.
+- `PageController` catch-all, index page: it has one URL per language, `/en/` (or `/` without language prefix), the
+  one the sitemap lists and `uri.ofIndex()` returns. `/en` and `/en/home` (the index page's friendly URL, no params)
+  get a 301 to it, keeping the query string; `/home` on a multilingual site gets its 302 straight to `/en/`.
+  `uri.of(...)` links to the index page's friendly URL resolve to that URL too, so templates skip the redirect.
 - `PageController` catch-all, unknown content: a template can call `${request.notFound()}` (`RequestContext`) for a url
   its page can't show, such as a detail page whose content item doesn't exist. It throws `PageNotFoundException`;
   the controller finds it in the template engine's cause chain and answers 404 with the site's error page (not cached).

@@ -68,6 +68,27 @@ public class RequestUri {
         return getUriParts(hasLocalePrefix ? 1 : 0).collect(Collectors.joining("/"));
     }
 
+    /**
+     * Whether this url shows the index page under another url than {@link #getIndexPath()}: the index page's own
+     * friendly url ({@code /en/home}, {@code /home}) or the language root without trailing slash ({@code /en}).
+     */
+    public boolean isIndexAlias() {
+        String pathWithoutLocalePrefix = getPathWithoutLocalePrefix();
+
+        if (indexPage != null && pathWithoutLocalePrefix.equals(indexPage.getFriendlyUrl())) {
+            return true;
+        }
+
+        return hasLocalePrefix && pathWithoutLocalePrefix.isEmpty() && !path.endsWith("/");
+    }
+
+    /**
+     * The one url of the index page in this url's language: {@code /en/} with a language prefix, otherwise {@code /}.
+     */
+    public String getIndexPath() {
+        return hasLocalePrefix ? "/" + requestLocale.getLanguage() + "/" : "/";
+    }
+
     private Stream<String> getUriParts(int skip) {
         return Stream.of(path.split("/")).skip(skip);
     }

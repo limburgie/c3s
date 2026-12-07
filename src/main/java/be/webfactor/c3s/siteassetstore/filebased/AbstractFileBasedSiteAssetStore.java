@@ -110,6 +110,14 @@ public abstract class AbstractFileBasedSiteAssetStore implements SiteAssetStore 
 		return config.getPages().stream().findFirst().map(pageMapper(true)).orElse(null);
 	}
 
+	public String getIndexPageFriendlyUrl() {
+		if (config.getIndexPage() != null) {
+			return config.getIndexPage();
+		}
+
+		return config.getPages().stream().findFirst().map(SitePage::getFriendlyUrl).orElse(null);
+	}
+
 	public Page getErrorPage() {
 		SitePage errorPage = config.getErrorPage();
 

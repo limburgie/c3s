@@ -55,7 +55,7 @@ public class PageRenderer {
 		context.put(API_TEMPLATE_VAR, contentRepository == null ? null : contentRepository.getApi());
 		context.put(SITE_TEMPLATE_VAR, new SiteContext(siteAssetStore.getSiteName(), siteAssetStore.getPages(false), siteAssetStore.getLocales()));
 		context.put(REQUEST_TEMPLATE_VAR, new RequestContext(page, params, LocationThreadLocal.getLocaleContext().locale()));
-		context.put(URI_TEMPLATE_VAR, new UriHelper());
+		context.put(URI_TEMPLATE_VAR, new UriHelper(siteAssetStore.getIndexPageFriendlyUrl()));
 		context.put(I18N_TEMPLATE_VAR, new I18n(siteAssetStore.getResourceBundle()));
 		context.put(SHOPPING_CART_VAR, ShoppingCartThreadLocal.getShoppingCart());
 
