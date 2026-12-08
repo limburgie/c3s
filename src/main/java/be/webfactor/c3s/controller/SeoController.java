@@ -1,6 +1,7 @@
 package be.webfactor.c3s.controller;
 
 import be.webfactor.c3s.controller.helper.site.SiteAssetStoreResolver;
+import be.webfactor.c3s.controller.helper.uri.RequestUri;
 import be.webfactor.c3s.controller.helper.uri.RequestUriThreadLocal;
 import be.webfactor.c3s.controller.sitemap.Sitemap;
 import be.webfactor.c3s.controller.sitemap.SitemapBuilder;
@@ -186,10 +187,12 @@ public class SeoController {
 
 		LocaleContext originalLocaleContext = LocationThreadLocal.getLocaleContext();
 		String originalUri = RequestUriThreadLocal.getCurrentUri();
+		String originalBaseUrl = RequestUriThreadLocal.getBaseUrl();
 		try {
 			LocationThreadLocal.setLocaleContext(localeContext);
 			// uri.ofCurrent(language) then links to llms.txt in another language, e.g. /nl/llms.txt
 			RequestUriThreadLocal.setCurrentUri(LLMS_TXT_PATH.substring(1));
+			RequestUriThreadLocal.setBaseUrl(RequestUri.baseUrlOf(request));
 
 			String body = pageCache.getOrRender(cacheKey, LLMS_TXT_CACHE_TTL_SECONDS,
 					() -> pageRendererFactory.forSiteAssetStore(siteAssetStore).renderStandaloneTemplate(LLMS_TXT_TEMPLATE, template));
@@ -204,6 +207,7 @@ public class SeoController {
 		} finally {
 			LocationThreadLocal.setLocaleContext(originalLocaleContext);
 			RequestUriThreadLocal.setCurrentUri(originalUri);
+			RequestUriThreadLocal.setBaseUrl(originalBaseUrl);
 		}
 	}
 }

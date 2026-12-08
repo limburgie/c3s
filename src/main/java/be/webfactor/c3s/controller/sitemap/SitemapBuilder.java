@@ -5,6 +5,7 @@ import be.webfactor.c3s.contentrepository.ContentRepositoryFactory;
 import be.webfactor.c3s.contentrepository.domain.ContentApi;
 import be.webfactor.c3s.contentrepository.domain.ContentItem;
 import be.webfactor.c3s.controller.SeoController;
+import be.webfactor.c3s.controller.helper.uri.RequestUri;
 import be.webfactor.c3s.siteassetstore.domain.LocaleContext;
 import be.webfactor.c3s.siteassetstore.domain.LocationThreadLocal;
 import be.webfactor.c3s.siteassetstore.domain.Page;
@@ -19,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriUtils;
 
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -213,17 +213,7 @@ public class SitemapBuilder {
 		return getBaseUrl(request) + SeoController.SITEMAP_PATH;
 	}
 
-	private String getBaseUrl(HttpServletRequest request) throws MalformedURLException {
-		URL url = new URL(request.getRequestURL().toString());
-
-		String protocol = url.getProtocol();
-		String host = url.getHost();
-		int port = url.getPort();
-
-		if (port == -1) {
-			return String.format("%s://%s", protocol, host);
-		} else {
-			return String.format("%s://%s:%d", protocol, host, port);
-		}
+	private String getBaseUrl(HttpServletRequest request) {
+		return RequestUri.baseUrlOf(request);
 	}
 }

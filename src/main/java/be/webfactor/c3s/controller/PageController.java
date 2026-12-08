@@ -36,6 +36,7 @@ import org.springframework.web.servlet.HandlerMapping;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -52,6 +53,7 @@ public class PageController {
 	private static final String C3S_PREFIX = "/c3s/";
 	private static final String EDIT_URL_JS_FILENAME = "c3s-edit-url.js";
 	public static final String EDIT_URL_JS_PATH = C3S_PREFIX + EDIT_URL_JS_FILENAME;
+	private static final String TEXT_HTML_UTF8 = new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8).toString();
 
 	private final SiteAssetStoreResolver siteAssetStoreResolver;
 	private final PageRendererFactory pageRendererFactory;
@@ -93,10 +95,15 @@ public class PageController {
 
 	@GetMapping("/**")
 	public String friendlyUrl(HttpServletRequest request, HttpServletResponse response, @CookieValue(value = ShoppingCart.COOKIE_NAME, required = false) String shoppingCartEncoded) {
+		response.setContentType(TEXT_HTML_UTF8);
 		shoppingCartService.initializeShoppingCart(shoppingCartEncoded);
 
 		SiteAssetStore siteAssetStore = siteAssetStoreResolver.forRequest(request);
 		RequestUri requestUri = new RequestUri(request, siteAssetStore);
+		// Set before anything renders, the error page included: Tomcat reuses threads, so it would otherwise hold the host of
+		// an earlier request
+		String baseUrl = RequestUri.baseUrlOf(request);
+		RequestUriThreadLocal.setBaseUrl(baseUrl);
 
 		LocaleContext localeContext = requestUri.getLocaleContext();
 
@@ -106,17 +113,28 @@ public class PageController {
 
 		if (!localeContext.uriLocalePrefixed() && siteAssetStore.getLocales().size() > 1) {
 			// Keep the whole path and the query string: /blog/my-article?utm_source=x goes to /en/blog/my-article?utm_source=x
+			// The index page's own url goes straight to the language root: /home goes to /en/, not to /en/home.
 			String language = getBestMatchingLanguage(request, siteAssetStore.getLocales());
-			String queryString = request.getQueryString();
-			response.setHeader("Location", "/" + language + "/" + requestUri.getPathWithoutLocalePrefix() + (queryString == null ? "" : "?" + queryString));
-			response.setStatus(HttpServletResponse.SC_MOVED_TEMPORARILY);
-			return null;
+			String path = requestUri.isIndexAlias() ? "" : requestUri.getPathWithoutLocalePrefix();
+			return redirect(response, HttpServletResponse.SC_MOVED_TEMPORARILY, "/" + language + "/" + path, request.getQueryString());
+		}
+
+		// The index page has one url per language (/en/, or / without language prefix), the one the sitemap lists:
+		// /en and /en/home redirect to it permanently, so search engines don't index the same page several times.
+		if (requestUri.isIndexAlias()) {
+			return redirect(response, HttpServletResponse.SC_MOVED_PERMANENTLY, requestUri.getIndexPath(), request.getQueryString());
 		}
 
 		RequestUriThreadLocal.setCurrentUri(requestUri.getPathWithoutLocalePrefix());
 		LocationThreadLocal.setLocaleContext(localeContext);
-		PageCacheKey cacheKey = new PageCacheKey(siteAssetStore.getBaseUrl(), localeContext, requestUri.getPathWithoutLocalePrefix());
+		PageCacheKey cacheKey = new PageCacheKey(siteAssetStore.getBaseUrl(), localeContext, baseUrl + "/" + requestUri.getPathWithoutLocalePrefix());
 		return friendlyUrl(requestUri.getFriendlyUrl(), requestUri.getParams(), cacheKey, siteAssetStore, response);
+	}
+
+	private String redirect(HttpServletResponse response, int status, String location, String queryString) {
+		response.setHeader(HttpHeaders.LOCATION, location + (queryString == null ? "" : "?" + queryString));
+		response.setStatus(status);
+		return null;
 	}
 
 	private boolean isLocale(String friendlyUrl) {

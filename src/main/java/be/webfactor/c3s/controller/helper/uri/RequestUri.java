@@ -56,6 +56,19 @@ public class RequestUri {
         }
     }
 
+    /**
+     * Returns the scheme, host and port the visitor used, such as {@code https://www.example.com}, without a trailing
+     * slash; the port only when it is not the scheme's default. Behind a proxy this relies on the forwarded headers
+     * being applied to the request (Spring Boot does so on Kubernetes).
+     */
+    public static String baseUrlOf(HttpServletRequest request) {
+        String scheme = request.getScheme();
+        int port = request.getServerPort();
+        boolean defaultPort = port <= 0 || ("http".equals(scheme) && port == 80) || ("https".equals(scheme) && port == 443);
+
+        return scheme + "://" + request.getServerName() + (defaultPort ? "" : ":" + port);
+    }
+
     public String[] getParams() {
         return getUriParts(hasLocalePrefix ? 2 : 1).toArray(String[]::new);
     }
@@ -66,6 +79,27 @@ public class RequestUri {
 
     public String getPathWithoutLocalePrefix() {
         return getUriParts(hasLocalePrefix ? 1 : 0).collect(Collectors.joining("/"));
+    }
+
+    /**
+     * Whether this url shows the index page under another url than {@link #getIndexPath()}: the index page's own
+     * friendly url ({@code /en/home}, {@code /home}) or the language root without trailing slash ({@code /en}).
+     */
+    public boolean isIndexAlias() {
+        String pathWithoutLocalePrefix = getPathWithoutLocalePrefix();
+
+        if (indexPage != null && pathWithoutLocalePrefix.equals(indexPage.getFriendlyUrl())) {
+            return true;
+        }
+
+        return hasLocalePrefix && pathWithoutLocalePrefix.isEmpty() && !path.endsWith("/");
+    }
+
+    /**
+     * The one url of the index page in this url's language: {@code /en/} with a language prefix, otherwise {@code /}.
+     */
+    public String getIndexPath() {
+        return hasLocalePrefix ? "/" + requestLocale.getLanguage() + "/" : "/";
     }
 
     private Stream<String> getUriParts(int skip) {
