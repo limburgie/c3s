@@ -9,6 +9,6 @@ import java.util.List;
 public class SiteSitemapSettings {
 
 	private String contentType;
-	private String paramField;
+	private List<String> paramFields = new ArrayList<>();
 	private List<SiteSitemapFilter> filters = new ArrayList<>();
 }

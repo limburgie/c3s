@@ -97,10 +97,12 @@ public class SitemapBuilder {
 	}
 
 	/**
-	 * Adds the paths of the detail pages served by pages with sitemap settings ({friendlyUrl}/{param value}),
-	 * each with the locales in which the content repository returned the item, mapped to the item's last modified date
-	 * in that locale (null if unknown). A non-localized site is queried once with the default locale, which is stored
-	 * as the null key.
+	 * Adds the paths of the detail pages served by pages with sitemap settings ({friendlyUrl}/{value 1}/{value 2}/...,
+	 * one segment per param field), each with the locales in which the content repository returned the item, mapped to
+	 * the item's last modified date in that locale (null if unknown). With several param fields, the shorter paths
+	 * above an item ({friendlyUrl}/{value 1}) are added as well, without a last modified date: they are the overview
+	 * pages of the items below them. A non-localized site is queried once with the default locale, which is stored as
+	 * the null key.
 	 * <p>
 	 * Content backends fix the language from {@link LocationThreadLocal}, so the content repository is initialized
 	 * again for every locale. Failures are logged and skipped, so the static pages are always listed.
@@ -157,15 +159,18 @@ public class SitemapBuilder {
 		boolean complete = true;
 
 		for (Page page : detailPages) {
-			String paramField = page.getSitemap().paramField();
+			List<String> paramFields = page.getSitemap().paramFields();
 
 			try {
 				for (ContentItem item : page.getSitemap().query(api).findAll()) {
-					String value = item.getText(paramField);
+					List<String> segments = getPathSegments(item, paramFields);
+					String path = page.getFriendlyUrl();
 
-					if (StringUtils.isNotBlank(value)) {
-						String detailPath = page.getFriendlyUrl() + "/" + UriUtils.encodePathSegment(value, StandardCharsets.UTF_8);
-						detailPaths.computeIfAbsent(detailPath, path -> new LinkedHashMap<>()).putIfAbsent(locale, getLastModified(item));
+					for (int i = 0; i < segments.size(); i++) {
+						path += "/" + segments.get(i);
+						Instant lastModified = i == segments.size() - 1 ? getLastModified(item) : null;
+						// A null date never wins over a known one: overview paths may also be another item's own path
+						detailPaths.computeIfAbsent(path, key -> new LinkedHashMap<>()).putIfAbsent(locale, lastModified);
 					}
 				}
 			} catch (RuntimeException e) {
@@ -175,6 +180,26 @@ public class SitemapBuilder {
 		}
 
 		return complete;
+	}
+
+	/**
+	 * Returns the encoded values of the param fields of the item, or an empty list if any of them is blank: the item
+	 * then has no URL.
+	 */
+	private List<String> getPathSegments(ContentItem item, List<String> paramFields) {
+		List<String> segments = new ArrayList<>();
+
+		for (String paramField : paramFields) {
+			String value = item.getText(paramField);
+
+			if (StringUtils.isBlank(value)) {
+				return List.of();
+			}
+
+			segments.add(UriUtils.encodePathSegment(value, StandardCharsets.UTF_8));
+		}
+
+		return segments;
 	}
 
 	/**

@@ -7,10 +7,11 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 
 /**
- * Describes the detail pages a page serves through a URL parameter, so the sitemap can list them: one URL per content
- * item of the given content type, with the value of the param field as the URL segment after the page's friendly URL.
+ * Describes the detail pages a page serves through URL parameters, so the sitemap can list them: one URL per content
+ * item of the given content type, with the values of the param fields, in order, as the URL segments after the page's
+ * friendly URL ({friendlyUrl}/{value of field 1}/{value of field 2}/...).
  */
-public record SitemapSettings(String contentType, String paramField, List<SitemapFilter> filters) {
+public record SitemapSettings(String contentType, List<String> paramFields, List<SitemapFilter> filters) {
 
 	/**
 	 * Throws an {@link IllegalArgumentException} if a required key is missing or a filter is invalid.
@@ -19,8 +20,8 @@ public record SitemapSettings(String contentType, String paramField, List<Sitema
 		if (StringUtils.isBlank(contentType)) {
 			throw new IllegalArgumentException("Sitemap settings require a contentType");
 		}
-		if (StringUtils.isBlank(paramField)) {
-			throw new IllegalArgumentException("Sitemap settings require a paramField");
+		if (paramFields == null || paramFields.isEmpty() || paramFields.stream().anyMatch(StringUtils::isBlank)) {
+			throw new IllegalArgumentException("Sitemap settings require paramFields, without blank fields");
 		}
 		filters.forEach(SitemapFilter::validate);
 	}

@@ -173,7 +173,9 @@ public abstract class AbstractFileBasedSiteAssetStore implements SiteAssetStore 
 				.map(filter -> new SitemapFilter(filter.getType(), filter.getField(), filter.getValue()))
 				.toList();
 
-		return new SitemapSettings(sitemap.getContentType(), sitemap.getParamField(), filters);
+		List<String> paramFields = sitemap.getParamFields() == null ? List.of() : sitemap.getParamFields().stream().toList();
+
+		return new SitemapSettings(sitemap.getContentType(), paramFields, filters);
 	}
 
 	private Template getTemplate(String name) {
