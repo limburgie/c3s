@@ -28,7 +28,8 @@ import static org.mockito.Mockito.*;
 /**
  * Verifies that the sitemap lists every visible page, including nested child pages, and lists the index page only
  * once (at the root URL), even when the index page is not the first page in the site configuration. Pages with
- * sitemap settings also list their content-driven detail pages, per locale in which the content exists.
+ * sitemap settings also list their content-driven detail pages, per locale in which the content exists, with one URL
+ * segment per param field.
  */
 class SitemapBuilderTest {
 
@@ -119,7 +120,7 @@ class SitemapBuilderTest {
 	@Test
 	void appliesFiltersInOrder() throws Exception {
 		slugsByLanguage.put("nl", List.of("eerste"));
-		Page blog = page("blog", new SitemapSettings("blog", "slug", List.of(
+		Page blog = page("blog", new SitemapSettings("blog", List.of("slug"), List.of(
 				new SitemapFilter("tag", null, "news"),
 				new SitemapFilter("equals", "category", "food"),
 				new SitemapFilter("dateInPast", "date", null))));
@@ -194,7 +195,7 @@ class SitemapBuilderTest {
 	@Test
 	void skipsDetailPagesWithInvalidFilter() throws Exception {
 		slugsByLanguage.put("nl", List.of("eerste"));
-		Page blog = page("blog", new SitemapSettings("blog", "slug", List.of(new SitemapFilter("unknown", "date", null))));
+		Page blog = page("blog", new SitemapSettings("blog", List.of("slug"), List.of(new SitemapFilter("unknown", "date", null))));
 		SiteAssetStore store = storeWithConnection(List.of(page("home"), blog), page("home"), List.of(NL));
 
 		Sitemap sitemap = sitemapBuilder.generate(request(), store);
@@ -263,6 +264,55 @@ class SitemapBuilderTest {
 	}
 
 	@Test
+	void buildsDetailPathFromEveryParamFieldWithOverviewPaths() throws Exception {
+		SiteAssetStore store = storeWithItems(manual(), List.of(
+				Map.of("manual", "admin", "slug", "getting-started"),
+				Map.of("manual", "app", "slug", "getting-started"),
+				Map.of("manual", "admin", "slug", "invite")));
+
+		Set<String> locs = locs(sitemapBuilder.generate(request(), store).xml());
+
+		// The same slug in two manuals gives two URLs; each manual's overview is listed once
+		assertEquals(Set.of("https://www.example.com/nl/", "https://www.example.com/nl/manual",
+				"https://www.example.com/nl/manual/admin", "https://www.example.com/nl/manual/app",
+				"https://www.example.com/nl/manual/admin/getting-started", "https://www.example.com/nl/manual/app/getting-started",
+				"https://www.example.com/nl/manual/admin/invite"), locs);
+	}
+
+	@Test
+	void setsNoLastModOnOverviewPaths() throws Exception {
+		SiteAssetStore store = storeWithItems(manual(), List.of(Map.of("manual", "admin", "slug", "getting-started")));
+
+		Map<String, Instant> lastMods = lastMods(sitemapBuilder.generate(request(), store).xml());
+
+		assertEquals(Instant.parse("2026-03-01T10:15:30Z"), lastMods.get("https://www.example.com/nl/manual/admin/getting-started"));
+		assertFalse(lastMods.containsKey("https://www.example.com/nl/manual/admin"));
+	}
+
+	@Test
+	void skipsItemWithAnyBlankParamField() throws Exception {
+		SiteAssetStore store = storeWithItems(manual(), List.of(
+				Map.of("manual", "admin", "slug", " "),
+				Map.of("slug", "orphan")));
+
+		Set<String> locs = locs(sitemapBuilder.generate(request(), store).xml());
+
+		assertEquals(Set.of("https://www.example.com/nl/", "https://www.example.com/nl/manual"), locs);
+	}
+
+	@Test
+	void skipsDetailPagesWithoutParamFields() throws Exception {
+		slugsByLanguage.put("nl", List.of("eerste"));
+		Page blog = page("blog", new SitemapSettings("blog", List.of(), List.of()));
+		SiteAssetStore store = storeWithConnection(List.of(page("home"), blog), page("home"), List.of(NL));
+
+		Sitemap sitemap = sitemapBuilder.generate(request(), store);
+
+		assertEquals(Set.of("https://www.example.com/nl/", "https://www.example.com/nl/blog"), locs(sitemap.xml()));
+		assertTrue(sitemap.complete());
+	}
+
+	@Test
 	void restoresLocaleContext() throws Exception {
 		LocaleContext original = new LocaleContext();
 		LocationThreadLocal.setLocaleContext(original);
@@ -275,7 +325,29 @@ class SitemapBuilderTest {
 	}
 
 	private static Page blog() {
-		return page("blog", new SitemapSettings("blog", "slug", List.of()));
+		return page("blog", new SitemapSettings("blog", List.of("slug"), List.of()));
+	}
+
+	private static Page manual() {
+		return page("manual", new SitemapSettings("manual-topic", List.of("manual", "slug"), List.of()));
+	}
+
+	/**
+	 * Returns a Dutch-only store whose content repository answers with one item per map of field values, each
+	 * modified on 1 March 2026.
+	 */
+	private SiteAssetStore storeWithItems(Page detailPage, List<Map<String, String>> fieldsPerItem) {
+		SiteAssetStore store = store(List.of(page("home"), detailPage), page("home"), List.of(NL));
+		when(store.getContentRepositoryConnection()).thenReturn(CONNECTION);
+		List<ContentItem> items = fieldsPerItem.stream().map(fields -> {
+			ContentItem item = mock(ContentItem.class);
+			when(item.getText(any())).thenAnswer(invocation -> fields.get(invocation.<String>getArgument(0)));
+			when(item.getModified(any())).thenAnswer(invocation -> new DateBuilder(ZonedDateTime.parse("2026-03-01T10:15:30Z"), invocation.getArgument(0)));
+			return item;
+		}).toList();
+		ContentRepository repository = repository(items);
+		when(contentRepositoryFactory.forConnection(CONNECTION)).thenReturn(repository);
+		return store;
 	}
 
 	private static Page page(String friendlyUrl, SitemapSettings sitemap) {
@@ -304,6 +376,10 @@ class SitemapBuilderTest {
 			return item;
 		}).toList();
 
+		return repository(items);
+	}
+
+	private ContentRepository repository(List<ContentItem> items) {
 		ContentApi api = mock(ContentApi.class);
 		when(api.query(any())).thenAnswer(invocation -> {
 			QueryBuilder queryBuilder = mock(QueryBuilder.class, RETURNS_SELF);
